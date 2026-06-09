@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "AlertaDigital",
+    "slug": "alerta-digital",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#1D9E75"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.alertadigital.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#1D9E75"
+      },
+      "package": "com.alertadigital.app"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
