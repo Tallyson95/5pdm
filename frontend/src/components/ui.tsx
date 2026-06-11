@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, ActivityIndicator,
-  StyleSheet, ViewStyle, TextStyle,
+  StyleSheet, ViewStyle, TextStyle, TextInput, TextInputProps,
 } from 'react-native';
-import { Colors, Radius, Spacing, Typography } from '../theme';
+import { ThemeColors, Radius, Spacing, Typography } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 // ─── Button ───────────────────────────────────────────────────────────────────
 
@@ -17,6 +18,8 @@ interface ButtonProps {
 }
 
 export function Button({ label, onPress, variant = 'primary', loading, disabled, style }: ButtonProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const isPrimary = variant === 'primary';
   const isSecondary = variant === 'secondary';
 
@@ -35,7 +38,7 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
       ]}
     >
       {loading
-        ? <ActivityIndicator color={isPrimary ? Colors.textOnPrimary : Colors.primary} size="small" />
+        ? <ActivityIndicator color={isPrimary ? colors.textOnPrimary : colors.primary} size="small" />
         : <Text style={[styles.btnText, isPrimary && styles.btnTextPrimary, isSecondary && styles.btnTextSecondary]}>
             {label}
           </Text>
@@ -46,8 +49,6 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
 
 // ─── Input ────────────────────────────────────────────────────────────────────
 
-import { TextInput, TextInputProps } from 'react-native';
-
 interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
@@ -55,12 +56,15 @@ interface InputProps extends TextInputProps {
 }
 
 export function Input({ label, error, containerStyle, style, ...props }: InputProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <View style={[{ marginBottom: Spacing.md }, containerStyle]}>
       {label && <Text style={styles.inputLabel}>{label}</Text>}
       <TextInput
         style={[styles.input, error ? styles.inputError : null, style as TextStyle]}
-        placeholderTextColor={Colors.textTertiary}
+        placeholderTextColor={colors.textTertiary}
         {...props}
       />
       {error && <Text style={styles.inputErrorText}>{error}</Text>}
@@ -71,6 +75,8 @@ export function Input({ label, error, containerStyle, style, ...props }: InputPr
 // ─── Card ─────────────────────────────────────────────────────────────────────
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
@@ -81,14 +87,15 @@ interface TagProps {
   color?: 'green' | 'amber' | 'coral' | 'purple';
 }
 
-const tagColors = {
-  green:  { bg: Colors.primaryLight, text: Colors.primaryDark },
-  amber:  { bg: Colors.amberLight,   text: '#633806' },
-  coral:  { bg: Colors.coralLight,   text: '#4A1B0C' },
-  purple: { bg: Colors.purpleLight,  text: '#26215C' },
-};
-
 export function Tag({ label, color = 'green' }: TagProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const tagColors = {
+    green:  { bg: colors.primaryLight, text: colors.primaryDark },
+    amber:  { bg: colors.amberLight,   text: colors.amber },
+    coral:  { bg: colors.coralLight,   text: colors.coral },
+    purple: { bg: colors.purpleLight,  text: colors.purple },
+  };
   const c = tagColors[color];
   return (
     <View style={[styles.tag, { backgroundColor: c.bg }]}>
@@ -107,6 +114,7 @@ interface StarRatingProps {
 }
 
 export function StarRating({ value, onChange, size = 28, readonly = false }: StarRatingProps) {
+  const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 4 }}>
       {[1, 2, 3, 4, 5].map(n => (
@@ -116,7 +124,7 @@ export function StarRating({ value, onChange, size = 28, readonly = false }: Sta
           disabled={readonly}
           activeOpacity={0.7}
         >
-          <Text style={{ fontSize: size, color: n <= value ? Colors.amber : Colors.border }}>★</Text>
+          <Text style={{ fontSize: size, color: n <= value ? colors.amber : colors.border }}>★</Text>
         </TouchableOpacity>
       ))}
     </View>
@@ -126,14 +134,15 @@ export function StarRating({ value, onChange, size = 28, readonly = false }: Sta
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
 export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
+  const { colors } = useTheme();
   const initials = name
     .split(' ')
     .slice(0, 2)
     .map(w => w[0]?.toUpperCase() ?? '')
     .join('');
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={[styles.avatarText, { fontSize: size * 0.35 }]}>{initials}</Text>
+    <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' }]}>
+      <Text style={{ fontSize: size * 0.35, color: colors.primaryDark, fontWeight: '500' }}>{initials}</Text>
     </View>
   );
 }
@@ -141,6 +150,8 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 // ─── Empty State ──────────────────────────────────────────────────────────────
 
 export function EmptyState({ icon, title, subtitle }: { icon: string; title: string; subtitle?: string }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.emptyState}>
       <Text style={styles.emptyIcon}>{icon}</Text>
@@ -153,12 +164,13 @@ export function EmptyState({ icon, title, subtitle }: { icon: string; title: str
 // ─── Divider ─────────────────────────────────────────────────────────────────
 
 export function Divider({ style }: { style?: ViewStyle }) {
-  return <View style={[styles.divider, style]} />;
+  const { colors } = useTheme();
+  return <View style={[{ height: 0.5, backgroundColor: colors.border, marginVertical: Spacing.sm }, style]} />;
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// ─── Styles factory ───────────────────────────────────────────────────────────
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ThemeColors) => StyleSheet.create({
   btn: {
     paddingVertical: 13,
     paddingHorizontal: Spacing.lg,
@@ -167,34 +179,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 48,
   },
-  btnPrimary: { backgroundColor: Colors.primary },
-  btnSecondary: { backgroundColor: 'transparent', borderWidth: 0.5, borderColor: Colors.borderMed },
+  btnPrimary: { backgroundColor: c.primary },
+  btnSecondary: { backgroundColor: 'transparent', borderWidth: 0.5, borderColor: c.borderMed },
   btnGhost: { backgroundColor: 'transparent' },
   btnDisabled: { opacity: 0.5 },
-  btnText: { ...Typography.body, fontWeight: '500', color: Colors.textPrimary },
-  btnTextPrimary: { color: Colors.textOnPrimary },
-  btnTextSecondary: { color: Colors.textPrimary },
+  btnText: { ...Typography.body, fontWeight: '500', color: c.textPrimary },
+  btnTextPrimary: { color: c.textOnPrimary },
+  btnTextSecondary: { color: c.textPrimary },
 
-  inputLabel: { ...Typography.label, color: Colors.textSecondary, marginBottom: Spacing.xs },
+  inputLabel: { ...Typography.label, color: c.textSecondary, marginBottom: Spacing.xs },
   input: {
-    backgroundColor: Colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 0.5,
-    borderColor: Colors.borderMed,
+    borderColor: c.borderMed,
     borderRadius: Radius.sm,
     paddingHorizontal: Spacing.md,
     paddingVertical: 11,
     fontSize: 14,
-    color: Colors.textPrimary,
+    color: c.textPrimary,
     minHeight: 46,
   },
-  inputError: { borderColor: Colors.danger },
-  inputErrorText: { ...Typography.tiny, color: Colors.danger, marginTop: 3 },
+  inputError: { borderColor: c.danger },
+  inputErrorText: { ...Typography.tiny, color: c.danger, marginTop: 3 },
 
   card: {
-    backgroundColor: Colors.surface,
+    backgroundColor: c.surface,
     borderRadius: Radius.lg,
     borderWidth: 0.5,
-    borderColor: Colors.border,
+    borderColor: c.border,
     padding: Spacing.md,
   },
 
@@ -206,17 +218,8 @@ const styles = StyleSheet.create({
   },
   tagText: { ...Typography.tiny, fontWeight: '500' },
 
-  avatar: {
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { color: Colors.primaryDark, fontWeight: '500' },
-
   emptyState: { alignItems: 'center', paddingVertical: Spacing.xxl, paddingHorizontal: Spacing.xl },
   emptyIcon: { fontSize: 40, marginBottom: Spacing.md },
-  emptyTitle: { ...Typography.h3, color: Colors.textSecondary, textAlign: 'center' },
-  emptySubtitle: { ...Typography.small, color: Colors.textTertiary, textAlign: 'center', marginTop: Spacing.xs },
-
-  divider: { height: 0.5, backgroundColor: Colors.border, marginVertical: Spacing.sm },
+  emptyTitle: { ...Typography.h3, color: c.textSecondary, textAlign: 'center' },
+  emptySubtitle: { ...Typography.small, color: c.textTertiary, textAlign: 'center', marginTop: Spacing.xs },
 });

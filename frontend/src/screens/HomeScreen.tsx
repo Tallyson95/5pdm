@@ -1,16 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, StyleSheet,
-  RefreshControl, ActivityIndicator, Linking,
+  RefreshControl, ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { postsApi, tipsApi, PostItem, Tip } from '../services/api';
 import { Avatar, Card, Divider, EmptyState, StarRating, Tag } from '../components/ui';
-import { Colors, Spacing, Typography, Radius } from '../theme';
+import { ThemeColors, Spacing, Typography, Radius } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 import { formatRelative } from '../utils/date';
 
 export default function HomeScreen() {
   const navigation = useNavigation<any>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [tip, setTip] = useState<Tip | null>(null);
   const [page, setPage] = useState(0);
@@ -20,10 +24,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadTip = useCallback(async () => {
-    try {
-      const t = await tipsApi.random();
-      setTip(t);
-    } catch {}
+    try { const t = await tipsApi.random(); setTip(t); } catch {}
   }, []);
 
   const loadPosts = useCallback(async (pageNum = 0, replace = true) => {
@@ -53,10 +54,7 @@ export default function HomeScreen() {
   };
 
   const renderPost = ({ item }: { item: PostItem }) => (
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={() => navigation.navigate('PostDetail', { postId: item.id })}
-    >
+    <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate('PostDetail', { postId: item.id })}>
       <Card style={styles.postCard}>
         <Tag label="Relato" />
         <Text style={styles.postTitle} numberOfLines={2}>{item.title}</Text>
@@ -87,7 +85,6 @@ export default function HomeScreen() {
       <View style={styles.topbar}>
         <Text style={styles.logo}>Alerta<Text style={styles.logoAccent}>Digital</Text></Text>
       </View>
-
       {tip && (
         <TouchableOpacity activeOpacity={0.85} style={styles.tipCard}>
           <Text style={styles.tipLabel}>🛡️  Dica do dia</Text>
@@ -95,7 +92,6 @@ export default function HomeScreen() {
           <Text style={styles.tipBody} numberOfLines={2}>{tip.content}</Text>
         </TouchableOpacity>
       )}
-
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Relatos recentes</Text>
       </View>
@@ -105,7 +101,7 @@ export default function HomeScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={Colors.primary} size="large" />
+        <ActivityIndicator color={colors.primary} size="large" />
       </View>
     );
   }
@@ -121,72 +117,67 @@ export default function HomeScreen() {
           <EmptyState icon="📭" title="Nenhum relato ainda" subtitle="Seja o primeiro a compartilhar." />
         }
         ListFooterComponent={
-          loadingMore ? <ActivityIndicator color={Colors.primary} style={{ padding: Spacing.lg }} /> : null
+          loadingMore ? <ActivityIndicator color={colors.primary} style={{ padding: Spacing.lg }} /> : null
         }
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         contentContainerStyle={styles.listContent}
       />
-
-      <TouchableOpacity
-        style={styles.fab}
-        activeOpacity={0.85}
-        onPress={() => navigation.navigate('CreatePost')}
-      >
+      <TouchableOpacity style={styles.fab} activeOpacity={0.85} onPress={() => navigation.navigate('CreatePost')}>
         <Text style={styles.fabText}>＋</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.bg },
+const makeStyles = (c: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg },
   listContent: { paddingBottom: 100 },
 
   topbar: {
-    backgroundColor: Colors.surface,
+    backgroundColor: c.surface,
     borderBottomWidth: 0.5,
-    borderBottomColor: Colors.border,
+    borderBottomColor: c.border,
     paddingHorizontal: Spacing.lg,
     paddingTop: 52,
     paddingBottom: Spacing.md,
   },
-  logo: { ...Typography.h2, color: Colors.textPrimary },
-  logoAccent: { color: Colors.primary },
+  logo: { ...Typography.h2, color: c.textPrimary },
+  logoAccent: { color: c.primary },
 
   tipCard: {
-    backgroundColor: Colors.primaryLight,
+    backgroundColor: c.primaryLight,
     marginHorizontal: Spacing.lg,
     marginTop: Spacing.lg,
     borderRadius: Radius.lg,
     padding: Spacing.md,
   },
-  tipLabel: { ...Typography.label, color: Colors.primaryDark, marginBottom: 4 },
-  tipTitle: { ...Typography.body, fontWeight: '500', color: Colors.primaryDark, marginBottom: 3 },
-  tipBody: { ...Typography.small, color: Colors.primary },
+  tipLabel: { ...Typography.label, color: c.primaryDark, marginBottom: 4 },
+  tipTitle: { ...Typography.body, fontWeight: '500', color: c.primary, marginBottom: 3 },
+  tipBody: { ...Typography.small, color: c.primary },
 
   sectionHeader: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.sm,
   },
-  sectionTitle: { ...Typography.label, color: Colors.textSecondary },
+  sectionTitle: { ...Typography.label, color: c.textSecondary },
 
   postCard: { marginHorizontal: Spacing.lg, marginBottom: Spacing.sm },
-  postTitle: { ...Typography.body, fontWeight: '500', color: Colors.textPrimary, marginTop: Spacing.sm, marginBottom: 3 },
-  postExcerpt: { ...Typography.small, color: Colors.textSecondary },
+  postTitle: { ...Typography.body, fontWeight: '500', color: c.textPrimary, marginTop: Spacing.sm, marginBottom: 3 },
+  postExcerpt: { ...Typography.small, color: c.textSecondary },
 
   postMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   postAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 },
-  postAuthorText: { ...Typography.tiny, fontWeight: '500', color: Colors.textSecondary },
-  postDate: { ...Typography.tiny, color: Colors.textTertiary },
+  postAuthorText: { ...Typography.tiny, fontWeight: '500', color: c.textSecondary },
+  postDate: { ...Typography.tiny, color: c.textTertiary },
 
   postStats: { flexDirection: 'row', gap: Spacing.md },
   stat: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  statStar: { fontSize: 12, color: Colors.amber },
-  statText: { ...Typography.tiny, color: Colors.textTertiary },
+  statStar: { fontSize: 12, color: c.amber },
+  statText: { ...Typography.tiny, color: c.textTertiary },
 
   fab: {
     position: 'absolute',
@@ -195,14 +186,14 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: Colors.primary,
+    backgroundColor: c.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: Colors.primaryDark,
+    shadowColor: c.primaryDark,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 6,
   },
-  fabText: { fontSize: 24, color: Colors.textOnPrimary, lineHeight: 28 },
+  fabText: { fontSize: 24, color: c.textOnPrimary, lineHeight: 28 },
 });

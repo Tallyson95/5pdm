@@ -1,4 +1,4 @@
-export const Colors = {
+export const lightColors = {
   primary: '#1D9E75',
   primaryDark: '#0F6E56',
   primaryLight: '#E1F5EE',
@@ -26,6 +26,40 @@ export const Colors = {
   danger: '#E24B4A',
   dangerLight: '#FCEBEB',
 };
+
+export const darkColors = {
+  primary: '#1D9E75',
+  primaryDark: '#0F6E56',
+  primaryLight: '#0D2E24',
+  primaryMid: '#1A5442',
+
+  bg: '#0F1117',
+  surface: '#1A1D27',
+  surfaceSecondary: '#252836',
+
+  textPrimary: '#E8E8E6',
+  textSecondary: '#9A9998',
+  textTertiary: '#666563',
+  textOnPrimary: '#E1F5EE',
+
+  border: 'rgba(255,255,255,0.08)',
+  borderMed: 'rgba(255,255,255,0.14)',
+
+  amber: '#EF9F27',
+  amberLight: '#2A1F08',
+  coral: '#D85A30',
+  coralLight: '#2A1208',
+  purple: '#534AB7',
+  purpleLight: '#1A1835',
+
+  danger: '#E24B4A',
+  dangerLight: '#2A1010',
+};
+
+export type ThemeColors = typeof lightColors;
+
+// Static export for backwards compat with non-theme-aware code
+export const Colors = lightColors;
 
 export const Spacing = {
   xs: 4,

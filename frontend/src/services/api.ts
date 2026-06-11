@@ -1,7 +1,7 @@
 // Troque para o IP da sua máquina quando testar em dispositivo físico.
 // Em emulador Android use: http://10.0.2.2:8000
 // Em emulador iOS ou Expo Go no mesmo Wi-Fi: http://SEU_IP_LOCAL:8000
-export const BASE_URL = 'http://10.0.2.2:8000/api/v1';
+export const BASE_URL = 'http://localhost:8000/api/v1';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -151,6 +151,14 @@ export const postsApi = {
       method: 'POST',
       body: JSON.stringify({ content }),
     }, token),
+
+  delete: (postId: number, token: string) =>
+    fetch(`${BASE_URL}/posts/${postId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    }).then(res => {
+      if (!res.ok) throw new Error('Não foi possível apagar o post.');
+    }),
 };
 
 // ─── Tips ─────────────────────────────────────────────────────────────────────

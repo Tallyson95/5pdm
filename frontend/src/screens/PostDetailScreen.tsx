@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
   StyleSheet, ActivityIndicator, Modal, KeyboardAvoidingView,
@@ -7,14 +7,17 @@ import {
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { postsApi, tipsApi, PostDetail, Tip } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { Avatar, Card, Divider, StarRating, Tag } from '../components/ui';
-import { Colors, Spacing, Typography, Radius } from '../theme';
+import { ThemeColors, Spacing, Typography, Radius } from '../theme';
 import { formatRelative } from '../utils/date';
 
 export default function PostDetailScreen() {
   const { params } = useRoute<any>();
   const navigation = useNavigation<any>();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [post, setPost] = useState<PostDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +31,9 @@ export default function PostDetailScreen() {
 
   const [tipModal, setTipModal] = useState(false);
   const [tip, setTip] = useState<Tip | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  const isAuthor = post?.author?.id === user?.id;
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +72,25 @@ export default function PostDetailScreen() {
     }
   };
 
+  const handleDelete = async () => {
+    if (!token) return;
+    Alert.alert('Apagar post', 'Tem certeza? Esta ação não pode ser desfeita.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Apagar', style: 'destructive', onPress: async () => {
+          setDeleteLoading(true);
+          try {
+            await postsApi.delete(params.postId, token);
+            navigation.goBack();
+          } catch (e: any) {
+            Alert.alert('Erro', e.message ?? 'Não foi possível apagar.');
+            setDeleteLoading(false);
+          }
+        },
+      },
+    ]);
+  };
+
   const submitComment = async () => {
     if (!token) { navigation.navigate('Auth'); return; }
     if (!comment.trim()) return;
@@ -84,7 +109,7 @@ export default function PostDetailScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={Colors.primary} size="large" />
+        <ActivityIndicator color={colors.primary} size="large" />
       </View>
     );
   }
@@ -93,17 +118,23 @@ export default function PostDetailScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {/* Header */}
       <View style={styles.topbar}>
         <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
           <Text style={styles.backBtn}>←</Text>
         </TouchableOpacity>
         <Text style={styles.topbarTitle}>Relato</Text>
-        <View style={{ width: 32 }} />
+        {isAuthor ? (
+          <TouchableOpacity onPress={handleDelete} disabled={deleteLoading} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+            {deleteLoading
+              ? <ActivityIndicator size="small" color={colors.danger} />
+              : <Text style={styles.deleteBtn}>Apagar</Text>}
+          </TouchableOpacity>
+        ) : (
+          <View style={{ width: 52 }} />
+        )}
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 100 }}>
-        {/* Hero */}
         <View style={styles.hero}>
           <Tag label="Relato" />
           <Text style={styles.postTitle}>{post.title}</Text>
@@ -114,14 +145,12 @@ export default function PostDetailScreen() {
           </View>
         </View>
 
-        {/* Content */}
         <View style={styles.section}>
           <Text style={styles.postContent}>{post.content}</Text>
         </View>
 
         <Divider style={{ marginHorizontal: Spacing.lg }} />
 
-        {/* Rating */}
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>
             {alreadyRated ? 'Sua avaliação foi registrada' : 'Quão útil foi este relato?'}
@@ -138,7 +167,7 @@ export default function PostDetailScreen() {
                 disabled={selectedRating === 0 || ratingLoading}
               >
                 {ratingLoading
-                  ? <ActivityIndicator color={Colors.textOnPrimary} size="small" />
+                  ? <ActivityIndicator color={colors.textOnPrimary} size="small" />
                   : <Text style={styles.rateBtnText}>Avaliar</Text>}
               </TouchableOpacity>
             </View>
@@ -149,7 +178,6 @@ export default function PostDetailScreen() {
 
         <Divider style={{ marginHorizontal: Spacing.lg }} />
 
-        {/* Comments */}
         <View style={[styles.section, { paddingBottom: Spacing.sm }]}>
           <Text style={styles.sectionLabel}>Comentários ({post.comments.length})</Text>
         </View>
@@ -170,19 +198,16 @@ export default function PostDetailScreen() {
                 <Text style={styles.commentText}>{c.content}</Text>
               </View>
             </View>
-            {i < post.comments.length - 1 && (
-              <Divider style={{ marginLeft: 52, marginVertical: 0 }} />
-            )}
+            {i < post.comments.length - 1 && <Divider style={{ marginLeft: 52, marginVertical: 0 }} />}
           </View>
         ))}
       </ScrollView>
 
-      {/* Comment Input */}
       <View style={styles.commentInputBar}>
         <TextInput
           style={styles.commentInput}
           placeholder={token ? 'Escreva um comentário...' : 'Entre para comentar'}
-          placeholderTextColor={Colors.textTertiary}
+          placeholderTextColor={colors.textTertiary}
           value={comment}
           onChangeText={setComment}
           editable={!!token}
@@ -195,12 +220,11 @@ export default function PostDetailScreen() {
           disabled={!comment.trim() || commentLoading}
         >
           {commentLoading
-            ? <ActivityIndicator color={Colors.textOnPrimary} size="small" />
+            ? <ActivityIndicator color={colors.textOnPrimary} size="small" />
             : <Text style={styles.sendIcon}>➤</Text>}
         </TouchableOpacity>
       </View>
 
-      {/* Tip Modal */}
       <Modal visible={tipModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
@@ -219,117 +243,72 @@ export default function PostDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.bg },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.bg },
+const makeStyles = (c: ThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: c.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg },
 
   topbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 0.5,
-    borderBottomColor: Colors.border,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 52,
-    paddingBottom: Spacing.md,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: c.surface, borderBottomWidth: 0.5, borderBottomColor: c.border,
+    paddingHorizontal: Spacing.lg, paddingTop: 52, paddingBottom: Spacing.md,
   },
-  backBtn: { fontSize: 22, color: Colors.textSecondary },
-  topbarTitle: { ...Typography.body, fontWeight: '500', color: Colors.textPrimary },
+  backBtn: { fontSize: 22, color: c.textSecondary },
+  topbarTitle: { ...Typography.body, fontWeight: '500', color: c.textPrimary },
+  deleteBtn: { ...Typography.small, color: c.danger },
 
-  hero: {
-    backgroundColor: Colors.primaryLight,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  postTitle: { ...Typography.h2, color: Colors.primaryDark, marginTop: Spacing.sm },
+  hero: { backgroundColor: c.primaryLight, padding: Spacing.lg, gap: Spacing.sm },
+  postTitle: { ...Typography.h2, color: c.primary, marginTop: Spacing.sm },
   authorRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  authorName: { ...Typography.small, fontWeight: '500', color: Colors.primary },
-  authorDate: { ...Typography.small, color: Colors.primaryMid },
+  authorName: { ...Typography.small, fontWeight: '500', color: c.primary },
+  authorDate: { ...Typography.small, color: c.primaryMid },
 
   section: { padding: Spacing.lg },
-  sectionLabel: { ...Typography.label, color: Colors.textSecondary, marginBottom: Spacing.sm },
+  sectionLabel: { ...Typography.label, color: c.textSecondary, marginBottom: Spacing.sm },
+  postContent: { ...Typography.body, color: c.textPrimary },
 
-  postContent: { ...Typography.body, color: Colors.textPrimary },
-
-  avgRating: { ...Typography.tiny, color: Colors.textTertiary, marginBottom: Spacing.sm },
+  avgRating: { ...Typography.tiny, color: c.textTertiary, marginBottom: Spacing.sm },
   ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   rateBtn: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
-    minWidth: 80,
-    alignItems: 'center',
+    backgroundColor: c.primary, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm,
+    borderRadius: Radius.md, minWidth: 80, alignItems: 'center',
   },
   rateBtnDisabled: { opacity: 0.4 },
-  rateBtnText: { ...Typography.small, fontWeight: '500', color: Colors.textOnPrimary },
+  rateBtnText: { ...Typography.small, fontWeight: '500', color: c.textOnPrimary },
 
-  noComments: { ...Typography.small, color: Colors.textTertiary, textAlign: 'center', paddingVertical: Spacing.lg },
+  noComments: { ...Typography.small, color: c.textTertiary, textAlign: 'center', paddingVertical: Spacing.lg },
 
-  commentItem: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-  },
+  commentItem: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   commentHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, marginBottom: 3 },
-  commentAuthor: { ...Typography.tiny, fontWeight: '500', color: Colors.textPrimary },
-  commentTime: { ...Typography.tiny, color: Colors.textTertiary },
-  commentText: { ...Typography.small, color: Colors.textSecondary },
+  commentAuthor: { ...Typography.tiny, fontWeight: '500', color: c.textPrimary },
+  commentTime: { ...Typography.tiny, color: c.textTertiary },
+  commentText: { ...Typography.small, color: c.textSecondary },
 
   commentInputBar: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    alignItems: 'flex-end',
-    padding: Spacing.md,
-    backgroundColor: Colors.surface,
-    borderTopWidth: 0.5,
-    borderTopColor: Colors.border,
+    flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-end',
+    padding: Spacing.md, backgroundColor: c.surface, borderTopWidth: 0.5, borderTopColor: c.border,
   },
   commentInput: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    fontSize: 14,
-    color: Colors.textPrimary,
-    maxHeight: 100,
-    borderWidth: 0.5,
-    borderColor: Colors.border,
+    flex: 1, backgroundColor: c.bg, borderRadius: Radius.full,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+    fontSize: 14, color: c.textPrimary, maxHeight: 100,
+    borderWidth: 0.5, borderColor: c.border,
   },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center',
   },
-  sendIcon: { color: Colors.textOnPrimary, fontSize: 16 },
+  sendIcon: { color: c.textOnPrimary, fontSize: 16 },
 
   modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(4,52,44,0.5)',
-    justifyContent: 'center',
-    padding: Spacing.xl,
+    flex: 1, backgroundColor: 'rgba(4,52,44,0.5)',
+    justifyContent: 'center', padding: Spacing.xl,
   },
-  modalCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    padding: Spacing.xl,
-  },
+  modalCard: { backgroundColor: c.surface, borderRadius: Radius.lg, padding: Spacing.xl },
   modalIcon: { fontSize: 32, marginBottom: Spacing.sm },
-  modalTitle: { ...Typography.h3, color: Colors.textPrimary, marginBottom: Spacing.md },
-  modalTipLabel: { ...Typography.label, color: Colors.primary, marginBottom: 4 },
-  modalTipTitle: { ...Typography.body, fontWeight: '500', color: Colors.textPrimary, marginBottom: 4 },
-  modalTipBody: { ...Typography.small, color: Colors.textSecondary, marginBottom: Spacing.lg },
-  modalBtn: {
-    backgroundColor: Colors.primary,
-    borderRadius: Radius.md,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  modalBtnText: { ...Typography.body, fontWeight: '500', color: Colors.textOnPrimary },
+  modalTitle: { ...Typography.h3, color: c.textPrimary, marginBottom: Spacing.md },
+  modalTipLabel: { ...Typography.label, color: c.primary, marginBottom: 4 },
+  modalTipTitle: { ...Typography.body, fontWeight: '500', color: c.textPrimary, marginBottom: 4 },
+  modalTipBody: { ...Typography.small, color: c.textSecondary, marginBottom: Spacing.lg },
+  modalBtn: { backgroundColor: c.primary, borderRadius: Radius.md, paddingVertical: 13, alignItems: 'center' },
+  modalBtnText: { ...Typography.body, fontWeight: '500', color: c.textOnPrimary },
 });

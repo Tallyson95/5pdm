@@ -15,7 +15,7 @@ import random
 # --- CONFIGURAÇÕES DE CONEXÃO ---
 # Formato: mysql+pymysql://USUARIO:SENHA@HOST:PORTA/NOME_DO_BANCO
 # Se usar XAMPP, o padrão é root e senha vazia.
-SQLALCHEMY_DATABASE_URL = "mysql+pymysql://root:@localhost:3306/projeto_golpes"
+SQLALCHEMY_DATABASE_URL = "mysql+pymysql://root:root@localhost:3307/projeto_golpes"
 
 SECRET_KEY = "640363246dd00bb93daef57cd96abaadf62eaedf1d94fc40e61db343a63a3df1"
 ALGORITHM = "HS256"
@@ -261,7 +261,7 @@ def login(data: LoginSchema, db: Session = Depends(get_db)):
 @app.get("/api/v1/posts", response_model=PostListResponse)
 def list_posts(page: int = 0, size: int = 10, db: Session = Depends(get_db)):
     total_posts = db.query(func.count(Post.id)).scalar() or 0
-    posts = db.query(Post).offset(page * size).limit(size).all()
+    posts = db.query(Post).order_by(Post.created_at.desc()).offset(page * size).limit(size).all()
     results = []
     for p in posts:
         avg = db.query(func.avg(Rating.score)).filter(Rating.post_id == p.id).scalar() or 0
@@ -327,6 +327,16 @@ def create_post(post: PostCreate, user: User = Depends(get_auth_user), db: Sessi
         "author": {"id": user.id, "name": user.name},
         "created_at": new_post.created_at.isoformat() if new_post.created_at else None,
     }
+
+@app.delete("/api/v1/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_post(post_id: int, user: User = Depends(get_auth_user), db: Session = Depends(get_db)):
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if not post:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post não encontrado")
+    if post.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sem permissão para apagar este post")
+    db.delete(post)
+    db.commit()
 
 @app.post("/api/v1/posts/{post_id}/ratings", status_code=status.HTTP_201_CREATED, response_model=RatingResponse)
 def rate_post(post_id: int, r: RatingCreate, user: User = Depends(get_auth_user), db: Session = Depends(get_db)):
@@ -400,23 +410,32 @@ def create_comment(post_id: int, comment: CommentCreate, user: User = Depends(ge
         "created_at": new_comment.created_at.isoformat() if new_comment.created_at else None,
     }
 
+REDDIT_MOCK_POSTS = [
+    {"reddit_id": "mock1", "title": "Cuidado com golpe do falso suporte técnico da Microsoft", "url": "https://reddit.com/r/golpes", "author": "usuario_alerta", "created_at": "2024-05-01T10:00:00+00:00"},
+    {"reddit_id": "mock2", "title": "Golpe do Pix: como funciona e como se proteger", "url": "https://reddit.com/r/golpes", "author": "seguranca_digital", "created_at": "2024-05-02T14:30:00+00:00"},
+    {"reddit_id": "mock3", "title": "Recebi mensagem falsa do meu banco pedindo dados — compartilhando para alertar", "url": "https://reddit.com/r/golpes", "author": "vitima_alerta", "created_at": "2024-05-03T09:15:00+00:00"},
+    {"reddit_id": "mock4", "title": "Golpe da falsa central de atendimento: como identificar", "url": "https://reddit.com/r/golpes", "author": "conscientizacao", "created_at": "2024-05-04T16:00:00+00:00"},
+    {"reddit_id": "mock5", "title": "Perfis falsos no WhatsApp se passando por familiares pedindo dinheiro", "url": "https://reddit.com/r/golpes", "author": "denuncias_br", "created_at": "2024-05-05T11:45:00+00:00"},
+    {"reddit_id": "mock6", "title": "Golpe do emprego falso: vaga muito boa para ser verdade", "url": "https://reddit.com/r/golpes", "author": "rh_alerta", "created_at": "2024-05-06T08:20:00+00:00"},
+    {"reddit_id": "mock7", "title": "Site falso de loja famosa roubou meu cartão — cuidado!", "url": "https://reddit.com/r/golpes", "author": "compra_segura", "created_at": "2024-05-07T19:00:00+00:00"},
+    {"reddit_id": "mock8", "title": "Golpe do motoboy: entregador busca cartão e senha na sua casa", "url": "https://reddit.com/r/golpes", "author": "banco_alerta", "created_at": "2024-05-08T13:10:00+00:00"},
+]
+
 @app.get("/api/v1/reddit/golpes", response_model=list[RedditPostResponse])
 async def reddit_proxy(limit: int = 5):
-    # Validate limit
-    limit = max(1, min(limit, 100))  # Clamp between 1 and 100
+    limit = max(1, min(limit, 100))
     url = f"https://www.reddit.com/r/golpes/new.json?limit={limit}"
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             res = await client.get(url, headers={"User-Agent": "ProjetoGolpesBot/1.0"})
             if res.status_code != 200:
-                raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao consultar Reddit")
+                return REDDIT_MOCK_POSTS[:limit]
             data = res.json()
             posts = []
             for p in data.get('data', {}).get('children', []):
                 post_data = p.get('data', {})
                 reddit_id = post_data.get('id', '')
                 created_utc = post_data.get('created_utc', 0)
-                # Convert Unix timestamp to ISO format
                 created_at = datetime.fromtimestamp(created_utc, tz=timezone.utc).isoformat() if created_utc else None
                 posts.append({
                     "reddit_id": reddit_id,
@@ -427,7 +446,7 @@ async def reddit_proxy(limit: int = 5):
                 })
             return posts
     except httpx.RequestError:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro de rede ao consultar Reddit")
+        return REDDIT_MOCK_POSTS[:limit]
 
 if __name__ == "__main__":
     import uvicorn

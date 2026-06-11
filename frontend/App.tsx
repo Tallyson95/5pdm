@@ -1,14 +1,25 @@
 import React from 'react';
 import { StatusBar } from 'react-native';
 import { AuthProvider } from './src/context/AuthContext';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import AppNavigator from './src/navigation/AppNavigator';
-import { Colors } from './src/theme';
+
+function Root() {
+  const { isDark, colors } = useTheme();
+  return (
+    <>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={colors.surface} />
+      <AppNavigator />
+    </>
+  );
+}
 
 export default function App() {
   return (
-    <AuthProvider>
-      <StatusBar barStyle="dark-content" backgroundColor={Colors.surface} />
-      <AppNavigator />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <Root />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
